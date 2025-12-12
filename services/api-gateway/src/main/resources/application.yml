@@ -1,0 +1,43 @@
+server:
+  port: 9090
+
+spring:
+  main:
+    web-application-type: reactive
+  cloud:
+    gateway:
+      globalcors:
+        corsConfigurations:
+          '[/**]':
+            allowedOrigins: "*"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+      routes:
+        - id: auth
+          uri: http://auth-service:8081
+          predicates:
+            - Path=/auth/**
+        - id: students
+          uri: http://student-service:3001
+          predicates:
+            - Path=/students/**
+        - id: courses
+          uri: http://course-service:8082
+          predicates:
+            - Path=/courses/**
+        - id: grades
+          uri: http://grade-service:8001
+          predicates:
+            - Path=/grades/**
+        - id: billing
+          uri: http://billing-service:8080
+          predicates:
+            - Path=/billing/**
+          filters:
+            - StripPrefix=1
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

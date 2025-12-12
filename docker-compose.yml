@@ -1,0 +1,130 @@
+name: soa-university
+
+services:
+  db:
+    image: postgres:15
+    container_name: soa-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: soa_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d soa_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: soa-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  auth-service:
+    build: ./services/auth-service
+    container_name: auth-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/soa_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SERVER_PORT: 8081
+    ports:
+      - "8081:8081"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  student-service:
+    build: ./services/student-service
+    container_name: student-service
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: soa_db
+      PORT: 3001
+    ports:
+      - "3001:3001"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  course-service:
+    build: ./services/course-service
+    container_name: course-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/soa_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SERVER_PORT: 8082
+    ports:
+      - "8082:8082"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  grade-service:
+    build: ./services/grade-service
+    container_name: grade-service
+    environment:
+      DATABASE_URL: postgresql+psycopg2://postgres:postgres@db:5432/soa_db
+      PORT: 8001
+    ports:
+      - "8001:8001"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  billing-service:
+    build: ./services/billing-service
+    container_name: billing-service
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+    ports:
+      - "8083:8080"  # host:container (تجنب تضارب 8080)
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api-gateway:
+    build: ./services/api-gateway
+    container_name: api-gateway
+    ports:
+      - "9090:9090"
+    depends_on:
+      auth-service:
+        condition: service_started
+      student-service:
+        condition: service_started
+      course-service:
+        condition: service_started
+      grade-service:
+        condition: service_started
+      billing-service:
+        condition: service_started
+
+  web:
+    image: nginx:alpine
+    container_name: soa-web
+    ports:
+      - "3000:80"
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+    depends_on:
+      api-gateway:
+        condition: service_started
+
+volumes:
+  db-data:

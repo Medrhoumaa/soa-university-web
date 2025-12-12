@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ar">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SOA University – Web UI</title>
+  <style>
+    body{font-family:system-ui,Segoe UI,Arial;margin:24px;max-width:1100px}
+    .row{display:flex;gap:16px;flex-wrap:wrap}
+    .card{border:1px solid #ddd;border-radius:12px;padding:16px;min-width:320px;flex:1}
+    input,button,select,textarea{font:inherit;padding:10px;border-radius:10px;border:1px solid #ccc;width:100%}
+    button{cursor:pointer;width:auto}
+    pre{background:#0b1020;color:#e6e8ff;padding:12px;border-radius:12px;overflow:auto;max-height:420px}
+    .muted{color:#666}
+    .inline{display:flex;gap:10px;align-items:center}
+    .inline>*{flex:1}
+  </style>
+</head>
+<body>
+  <h1>SOA University – Web Interface</h1>
+  <p class="muted">الواجهة تتصل بالـ API Gateway على <b>http://localhost:9090</b>. افتح هذه الصفحة على <b>http://localhost:3000</b>.</p>
+
+  <div class="row">
+    <div class="card">
+      <h2>Students</h2>
+      <div class="inline">
+        <input id="first_name" placeholder="first_name" />
+        <input id="last_name" placeholder="last_name" />
+      </div>
+      <div style="height:10px"></div>
+      <input id="email" placeholder="email" />
+      <div style="height:10px"></div>
+      <button onclick="createStudent()">Create student</button>
+      <button onclick="listStudents()" style="margin-left:8px">List students</button>
+      <div style="height:10px"></div>
+      <div class="inline">
+        <input id="student_id" placeholder="student id" />
+        <button onclick="getStudent()">Get student</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Grades</h2>
+      <div class="inline">
+        <input id="grade_student_id" placeholder="student_id" />
+        <input id="course_code" placeholder="course_code" />
+        <input id="grade_value" placeholder="value (ex: 15.5)" />
+      </div>
+      <div style="height:10px"></div>
+      <button onclick="createGrade()">Add grade</button>
+      <button onclick="listGrades()" style="margin-left:8px">List grades</button>
+      <div style="height:10px"></div>
+      <div class="inline">
+        <input id="grades_for_student" placeholder="student id" />
+        <button onclick="listGradesForStudent()">Grades for student</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Billing</h2>
+      <p class="muted">Invoice endpoint: <code>/billing/invoice/{studentId}</code></p>
+      <div class="inline">
+        <input id="invoice_student_id" placeholder="student id" />
+        <button onclick="getInvoice()">Get invoice</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Courses</h2>
+      <p class="muted">REST demo: <code>/courses</code></p>
+      <div class="inline">
+        <input id="course_title" placeholder="title" />
+        <input id="course_code2" placeholder="code" />
+      </div>
+      <div style="height:10px"></div>
+      <button onclick="createCourse()">Create course</button>
+      <button onclick="listCourses()" style="margin-left:8px">List courses</button>
+    </div>
+
+  </div>
+
+  <h2>Response</h2>
+  <pre id="out">Ready.</pre>
+
+<script>
+  const API = "http://localhost:9090";
+
+  function show(data){
+    const out = document.getElementById('out');
+    out.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+  }
+
+  async function req(path, opts={}){
+    const res = await fetch(API + path, {
+      ...opts,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(opts.headers||{})
+      }
+    });
+    const text = await res.text();
+    let json;
+    try { json = text ? JSON.parse(text) : null; } catch { json = text; }
+    if(!res.ok){
+      throw new Error(typeof json === 'string' ? json : (json?.message || JSON.stringify(json)));
+    }
+    return json;
+  }
+
+  // Students
+  async function createStudent(){
+    try{
+      const body = {
+        first_name: document.getElementById('first_name').value,
+        last_name: document.getElementById('last_name').value,
+        email: document.getElementById('email').value,
+      };
+      const data = await req('/students', { method:'POST', body: JSON.stringify(body)});
+      show(data);
+    }catch(e){ show('ERROR: ' + e.message); }
+  }
+  async function listStudents(){
+    try{ show(await req('/students')); }catch(e){ show('ERROR: ' + e.message); }
+  }
+  async function getStudent(){
+    try{ show(await req('/students/' + document.getElementById('student_id').value)); }catch(e){ show('ERROR: ' + e.message); }
+  }
+
+  // Grades
+  async function createGrade(){
+    try{
+      const body = {
+        student_id: Number(document.getElementById('grade_student_id').value),
+        course_code: document.getElementById('course_code').value,
+        value: Number(document.getElementById('grade_value').value),
+      };
+      show(await req('/grades', { method:'POST', body: JSON.stringify(body)}));
+    }catch(e){ show('ERROR: ' + e.message); }
+  }
+  async function listGrades(){
+    try{ show(await req('/grades')); }catch(e){ show('ERROR: ' + e.message); }
+  }
+  async function listGradesForStudent(){
+    try{ show(await req('/grades/student/' + document.getElementById('grades_for_student').value)); }catch(e){ show('ERROR: ' + e.message); }
+  }
+
+  // Billing
+  async function getInvoice(){
+    try{ show(await req('/billing/invoice/' + document.getElementById('invoice_student_id').value)); }catch(e){ show('ERROR: ' + e.message); }
+  }
+
+  // Courses
+  async function createCourse(){
+    try{
+      const body = { title: document.getElementById('course_title').value, code: document.getElementById('course_code2').value };
+      show(await req('/courses', { method:'POST', body: JSON.stringify(body)}));
+    }catch(e){ show('ERROR: ' + e.message); }
+  }
+  async function listCourses(){
+    try{ show(await req('/courses')); }catch(e){ show('ERROR: ' + e.message); }
+  }
+</script>
+</body>
+</html>
